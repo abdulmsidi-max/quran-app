@@ -1,0 +1,48 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Unzip project
+        run: |
+          echo "Files in the repository:"
+          ls -la
+          ZIP="$(ls *.zip 2>/dev/null | head -n 1)"
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: No .zip file found. Upload QuranViewer.zip to the main page of the repository."
+            exit 1
+          fi
+          echo "Using: $ZIP"
+          unzip -q "$ZIP"
+          ls -la
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.9
+
+      - name: Build debug APK
+        working-directory: QuranViewer
+        run: gradle assembleDebug --no-daemon
+
+      - name: Publish APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp QuranViewer/app/build/outputs/apk/debug/app-debug.apk AlkuraniMaiGirma.apk
+          gh release delete apk-latest -y --cleanup-tag || true
+          gh release create apk-latest AlkuraniMaiGirma.apk --title "Alkur'ani Mai Girma APK" --notes "Download AlkuraniMaiGirma.apk and install it."
